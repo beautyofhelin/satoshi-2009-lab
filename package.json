@@ -1,0 +1,11 @@
+{
+  "name": "satoshi-2009-lab",
+  "private": true,
+  "type": "module",
+  "description": "Browser lab for the Bitcoin 0.1.0 Genesis block and script engine",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "serve": "python3 -m http.server 8000"
+  }
+}

@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satoshi 2009 Lab: the Genesis block and the Bitcoin 0.1.0 script engine</title>
+  <meta name="description" content="A browser lab for Bitcoin 0.1.0 from January 2009: rebuild and hash the Genesis block, step through the 2009 script engine, and compare it with the August 2010 lock-down.">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Satoshi 2009 Lab">
+  <meta property="og:description" content="Rebuild and hash the Genesis block, step through the Bitcoin 0.1.0 script engine, and see which opcodes were switched off in August 2010.">
+  <meta property="og:image" content="https://beautyofhelin.github.io/satoshi-2009-lab/social.png">
+  <meta property="og:url" content="https://beautyofhelin.github.io/satoshi-2009-lab/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Satoshi 2009 Lab">
+  <meta name="twitter:description" content="Rebuild and hash the Genesis block, step through the Bitcoin 0.1.0 script engine, and see which opcodes were switched off in August 2010.">
+  <meta name="twitter:image" content="https://beautyofhelin.github.io/satoshi-2009-lab/social.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="vendor/fonts/inter-latin.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="vendor/fonts/plex-mono-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#genesis">Skip to the Genesis block</a>
+
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="./" aria-label="Satoshi 2009 Lab, home">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="3"/><path d="M6.5 8.5h11M6.5 12h11M6.5 15.5h7"/></svg>
+        <span class="brand-name">Satoshi 2009 Lab</span>
+        <span class="brand-sub">Bitcoin 0.1.0 source study</span>
+      </a>
+      <nav class="top-nav" aria-label="Sections">
+        <a href="#genesis">Genesis</a>
+        <a href="#xray">X-ray</a>
+        <a href="#block170">Block 170</a>
+        <a href="#script">Script VM</a>
+        <a href="#money">Money</a>
+        <a href="#artifacts">Artifacts</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">Bitcoin 0.1.0 <span class="sep">/</span> released 8 January 2009 <span class="sep">/</span> runs in your browser</p>
+      <h1 id="hero-title">The Genesis block and the 2009 script engine, rebuilt byte by byte.</h1>
+      <p class="lede">This lab rebuilds the Genesis block from the values written in the Bitcoin 0.1.0 source and hashes it with double SHA-256. It also runs the 2009 script interpreter one opcode at a time, and lets you switch to the rules from August 2010, when fifteen opcodes were switched off.</p>
+      <dl class="hero-facts">
+        <div><dt>Genesis block</dt><dd class="mono">3 Jan 2009, 18:15:05 UTC</dd></div>
+        <div><dt>Header</dt><dd class="mono">80 bytes</dd></div>
+        <div><dt>Opcodes off in v0.3.10</dt><dd class="mono">15</dd></div>
+        <div><dt>Source</dt><dd class="mono">bitcoin-0.1.0.rar</dd></div>
+      </dl>
+    </section>
+
+    <!-- ============ GENESIS ============ -->
+    <section class="block" id="genesis" aria-labelledby="genesis-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">01</span> Genesis block</p>
+        <h2 id="genesis-title">Live verifier and a 2009-style miner</h2>
+        <p class="block-sub">Bitcoin 0.1.0 builds block 0 in <span class="mono">main.cpp</span> when it starts with an empty block index. The lab does the same: it serializes the coinbase transaction, hashes it to get the Merkle root, writes the 80-byte header, and hashes that twice with SHA-256.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Header fields</h3>
+            <span class="panel-tag mono">80 bytes</span>
+          </div>
+          <div class="fields" id="fields" role="table" aria-label="Genesis block header fields">
+            <div class="f-row f-head" role="row"><span role="columnheader">Field</span><span role="columnheader">Value</span><span role="columnheader">Bytes in header</span></div>
+          </div>
+
+          <div class="controls">
+            <div class="ctl">
+              <label for="nonce">Nonce</label>
+              <div class="ctl-in">
+                <input id="nonce" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="2083236893">
+                <button id="nonce-plus" class="btn" type="button">Nonce +1</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <label for="headline">Coinbase headline</label>
+              <input id="headline" class="mono" type="text" autocomplete="off" spellcheck="false" maxlength="180" value="The Times 03/Jan/2009 Chancellor on brink of second bailout for banks">
+            </div>
+            <div class="ctl-actions">
+              <button id="restore" class="btn" type="button">Restore Genesis</button>
+              <button id="mine" class="btn btn-amber" type="button">Mine a 2009-style block</button>
+            </div>
+            <p class="ctl-note">The miner keeps the current headline and looks for a hash that starts with <span class="mono">0000</span>, an easy demo target. The real 2009 target needed about ten leading zero hex digits.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Double SHA-256 of the header</h3>
+            <span id="gen-status" class="status status-ok mono" role="status" aria-live="polite">VALID</span>
+          </div>
+          <div class="hashbox">
+            <div class="hash-k">Block hash</div>
+            <div id="gen-hash" class="hash-v mono"></div>
+            <div id="gen-verdict" class="verdict"></div>
+          </div>
+          <dl class="kv">
+            <div><dt>Expected Genesis hash</dt><dd class="mono" id="gen-expected">000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f</dd></div>
+            <div><dt>Target from bits 0x1d00ffff</dt><dd class="mono" id="gen-target"></dd></div>
+            <div><dt>Merkle root from the coinbase</dt><dd class="mono" id="gen-merkle"></dd></div>
+            <div><dt>Coinbase transaction</dt><dd class="mono" id="gen-txinfo"></dd></div>
+          </dl>
+          <div id="mine-result" class="mine" hidden>
+            <div class="mine-h">Demo mining result <span class="mono">target 0000…</span></div>
+            <dl class="mine-grid">
+              <div><dt>Winning nonce</dt><dd class="mono" id="mine-nonce"></dd></div>
+              <div><dt>Hashes tried</dt><dd class="mono" id="mine-tries"></dd></div>
+              <div><dt>Time</dt><dd class="mono" id="mine-time"></dd></div>
+              <div><dt>Hash rate</dt><dd class="mono" id="mine-rate"></dd></div>
+            </dl>
+            <div class="hash-k">Winning hash</div>
+            <div id="mine-hash" class="hash-v mono small"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel panel-wide">
+        <div class="panel-h">
+          <h3>Raw 80-byte header</h3>
+          <span class="panel-tag mono" id="hex-note">little-endian fields</span>
+        </div>
+        <div id="hexdump" class="hexdump mono" aria-label="Raw header bytes"></div>
+        <div class="legend">
+          <span><i class="sw sw-ver"></i>Version</span>
+          <span><i class="sw sw-prev"></i>Previous block</span>
+          <span><i class="sw sw-mr"></i>Merkle root</span>
+          <span><i class="sw sw-time"></i>Time</span>
+          <span><i class="sw sw-bits"></i>Bits</span>
+          <span><i class="sw sw-nonce"></i>Nonce</span>
+        </div>
+      </div>
+
+      <details class="panel panel-wide coinbase">
+        <summary><span>Coinbase transaction bytes</span><span class="mono" id="cb-len"></span></summary>
+        <div id="cb-hex" class="hexdump mono plain"></div>
+        <p class="ctl-note">The coinbase input holds <span class="mono">04ffff001d</span> (the bits value 486604799), <span class="mono">0104</span> (the number 4), and the headline. The output pays 50 BTC to a public key written as a little-endian number in the source.</p>
+      </details>
+    </section>
+
+    <!-- ============ GENESIS X-RAY ============ -->
+    <section class="block" id="xray" aria-labelledby="xray-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">02</span> Genesis byte X-ray</p>
+        <h2 id="xray-title">All 285 bytes of the Genesis block</h2>
+        <p class="block-sub">These are the exact bytes stored on the Bitcoin network for block 0. Click or tap any byte, or pick a field from the list, to see what it means. The lab hashes the bytes itself and checks the result against the values printed in <span class="mono">main.cpp</span>.</p>
+      </div>
+      <div class="checks mono" id="xray-checks" aria-live="polite"></div>
+      <div class="grid-xray">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Serialized block</h3>
+            <span class="panel-tag mono" id="xray-size">285 bytes</span>
+          </div>
+          <div class="xdump mono" id="xray-dump" aria-label="Genesis block bytes"></div>
+          <div class="legend" id="xray-legend"></div>
+        </div>
+        <div class="panel xside">
+          <div class="panel-h">
+            <h3>Selected field</h3>
+            <span class="panel-tag mono" id="xray-range"></span>
+          </div>
+          <div class="xdetail" id="xray-detail" aria-live="polite"></div>
+          <div class="xfields" id="xray-fields" role="listbox" aria-label="Genesis block fields"></div>
+        </div>
+      </div>
+      <div class="panel panel-wide">
+        <div class="panel-h">
+          <h3>Why the Genesis 50 BTC cannot be spent</h3>
+          <span class="panel-tag mono">main.cpp, AddToBlockIndex</span>
+        </div>
+        <div class="pane-body">
+          <p>When Bitcoin 0.1.0 starts with an empty block index, it builds the Genesis block and adds it through <span class="mono">AddToBlockIndex</span>. For the Genesis block that function takes a special branch: it records the block as the best chain, but it never calls <span class="mono">ConnectBlock</span>. Every later block goes through <span class="mono">ConnectBlock</span>, which is the step that writes a block's transactions into the transaction index. The Genesis coinbase never gets written there, so no later transaction can find it and spend it.</p>
+          <pre class="code mono"><code>// main.cpp, Bitcoin 0.1.0, AddToBlockIndex
+if (pindexGenesisBlock == NULL &amp;&amp; hash == hashGenesisBlock)
+{
+    pindexGenesisBlock = pindexNew;
+    txdb.WriteHashBestChain(hash);
+}
+else if (hashPrevBlock == hashBestChain)
+{
+    // Adding to current best branch
+    if (!ConnectBlock(txdb, pindexNew) || !txdb.WriteHashBestChain(hash))</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BLOCK 170 ============ -->
+    <section class="block" id="block170" aria-labelledby="b170-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">03</span> Block 170</p>
+        <h2 id="b170-title">A 10 BTC payment from Satoshi to Hal Finney</h2>
+        <p class="block-sub">Block 170, mined on 12 January 2009, holds two transactions. One is the miner's coinbase. The other spends 50 BTC from the coinbase of block 9 and splits it into 10 BTC and 40 BTC. This is the payment known as the 10 BTC that Satoshi Nakamoto sent to Hal Finney. The chain only shows the keys and the amounts; the names come from that history.</p>
+      </div>
+      <div class="checks mono" id="b170-checks" aria-live="polite"></div>
+      <div class="flow" id="b170-flow" aria-label="How the payment splits 50 BTC"></div>
+      <div class="grid-xray">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Serialized block 170</h3>
+            <span class="panel-tag mono">490 bytes</span>
+          </div>
+          <div class="xdump mono" id="b170-dump" aria-label="Block 170 bytes"></div>
+          <div class="legend" id="b170-legend"></div>
+        </div>
+        <div class="panel xside">
+          <div class="panel-h">
+            <h3>Selected field</h3>
+            <span class="panel-tag mono" id="b170-range"></span>
+          </div>
+          <div class="xdetail" id="b170-detail" aria-live="polite"></div>
+          <div class="xfields" id="b170-fields" role="listbox" aria-label="Block 170 fields"></div>
+        </div>
+      </div>
+      <div class="panel panel-wide runvm">
+        <div class="runvm-text">
+          <h3>Spend it in the 2009 Script VM</h3>
+          <p>Bitcoin 0.1.0 checks a spend by running the input's <span class="mono">scriptSig</span>, then an <span class="mono">OP_CODESEPARATOR</span>, then the <span class="mono">scriptPubKey</span> of the output being spent. Load that script, with the real signature and the real public key from block 9, and step through it. <span class="mono">OP_CHECKSIG</span> rebuilds the signed data from the transaction and checks the ECDSA signature.</p>
+        </div>
+        <button type="button" class="btn btn-amber" id="b170-run">Run in 2009 Script VM</button>
+      </div>
+    </section>
+
+    <!-- ============ SCRIPT VM ============ -->
+    <section class="block" id="script" aria-labelledby="script-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">04</span> Script VM</p>
+        <h2 id="script-title">The Bitcoin 0.1.0 script engine, one opcode at a time</h2>
+        <p class="block-sub">Script is a stack language. Each opcode reads and writes items on a stack, and the script passes if it ends with a true value on top. Pick a preset or write your own, then step through it.</p>
+      </div>
+
+      <div class="vm-bar">
+        <div class="presets" role="group" aria-label="Script presets" id="presets"></div>
+        <div class="rules" role="radiogroup" aria-label="Rule set">
+          <span class="rules-k">Rule set</span>
+          <button type="button" class="rule" role="radio" aria-checked="true" data-rules="2009" id="rules-2009">Jan 2009 <span class="mono">v0.1.0</span></button>
+          <button type="button" class="rule" role="radio" aria-checked="false" data-rules="2010" id="rules-2010">Aug 2010 <span class="mono">v0.3.10</span></button>
+        </div>
+      </div>
+      <p class="preset-summary" id="preset-summary"></p>
+
+      <div class="grid-vm">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Script</h3>
+            <span class="panel-tag mono" id="script-size"></span>
+          </div>
+          <label class="sr" for="script-text">Script text</label>
+          <textarea id="script-text" class="mono" spellcheck="false" rows="5"></textarea>
+          <p class="syntax">Text in quotes is pushed as bytes. Plain numbers are pushed as numbers. <span class="mono">0x…</span> pushes raw hex bytes.</p>
+          <div class="vm-actions">
+            <button id="vm-step" class="btn btn-amber" type="button">Step</button>
+            <button id="vm-run" class="btn" type="button">Run all</button>
+            <button id="vm-reset" class="btn" type="button">Reset</button>
+            <span class="vm-progress mono" id="vm-progress"></span>
+          </div>
+          <ol class="ops mono" id="ops" aria-label="Opcodes"></ol>
+          <div class="append">
+            <label for="append-op">Add to the end of the script</label>
+            <div class="ctl-in">
+              <select id="append-op" class="mono" aria-label="Opcode or value to add"></select>
+              <button type="button" class="btn" id="append-btn">Add</button>
+              <button type="button" class="btn" id="append-back">Remove last</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Stack</h3>
+            <span class="panel-tag mono" id="stack-bytes"></span>
+          </div>
+          <div id="vm-status" class="vm-status mono" role="status" aria-live="polite">READY</div>
+          <p id="vm-reason" class="vm-reason"></p>
+          <div class="stack" id="stack" aria-label="Stack, top item first"></div>
+          <div class="alt" id="alt-wrap" hidden>
+            <div class="hash-k">Alt stack</div>
+            <div class="stack" id="altstack"></div>
+          </div>
+          <div class="growth" id="growth" hidden>
+            <div class="hash-k">Stack bytes after each step</div>
+            <div class="bars" id="bars" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel panel-wide">
+        <div class="panel-h">
+          <h3>Opcodes switched off in v0.3.10</h3>
+          <span class="panel-tag mono">15 opcodes</span>
+        </div>
+        <div class="opgrid mono" id="opgrid"></div>
+        <p class="ctl-note">In <span class="mono">script.cpp</span> of v0.3.10 these opcodes make the script fail as soon as they are read, even inside a branch that is not running. The same release also limits scripts to 10,000 bytes, pushed items to 520 bytes, and stacks to 1,000 items.</p>
+      </div>
+    </section>
+
+    <!-- ============ MONEY ============ -->
+    <section class="block" id="money" aria-labelledby="money-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">05</span> Consensus and money</p>
+        <h2 id="money-title">Block rewards, the 21 million limit, and difficulty</h2>
+        <p class="block-sub">Two short functions in <span class="mono">main.cpp</span> set how many new bitcoins each block creates and how hard the proof of work is. Both are rebuilt here with the same integer arithmetic the 2009 code uses.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Block reward by height</h3>
+            <span class="panel-tag mono">GetBlockValue</span>
+          </div>
+          <div class="controls">
+            <div class="ctl">
+              <label for="rw-height">Block height</label>
+              <div class="ctl-in">
+                <input id="rw-height" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="0">
+              </div>
+            </div>
+            <div class="ctl">
+              <label for="rw-slider">Move through the halvings</label>
+              <input id="rw-slider" type="range" min="0" max="6930000" step="1" value="0">
+            </div>
+            <div class="chips" id="rw-chips" role="group" aria-label="Jump to a height"></div>
+          </div>
+          <dl class="kv" id="rw-out"></dl>
+        </div>
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Reward per era</h3>
+            <span class="panel-tag mono">210,000 blocks each</span>
+          </div>
+          <div class="eras" id="rw-eras"></div>
+          <p class="ctl-note pad">Each era pays half of the one before, rounded down to a whole satoshi by the right shift. Once the reward drops below one satoshi it becomes zero, so the total stops growing.</p>
+        </div>
+      </div>
+      <div class="panel panel-wide">
+        <div class="pane-body">
+          <pre class="code mono"><code>// main.cpp, Bitcoin 0.1.0
+int64 CBlock::GetBlockValue(int64 nFees) const
+{
+    int64 nSubsidy = 50 * COIN;
+
+    // Subsidy is cut in half every 4 years
+    nSubsidy &gt;&gt;= (nBestHeight / 210000);
+
+    return nSubsidy + nFees;
+}</code></pre>
+          <p class="ctl-note">A note on the variable: the 2009 code reads <span class="mono">nBestHeight</span>, the height of the best block already connected. While a new block is being checked, that is the block before it, so the height used is one less than the new block's height. By August 2010, <span class="mono">main.cpp</span> in v0.3.10 passes the height of the block itself: <span class="mono">GetBlockValue(pindex-&gt;nHeight, nFees)</span>. This explorer uses the block's own height, the rule that was in place before the reward ever halved. The chain agrees with it: block 209,999 paid a 50 BTC subsidy and block 210,000 paid 25 BTC.</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mt">
+        <div class="panel">
+          <div class="panel-h">
+            <h3>Difficulty retarget</h3>
+            <span class="panel-tag mono">GetNextWorkRequired</span>
+          </div>
+          <div class="controls">
+            <div class="ctl">
+              <label for="rt-days">Time taken by the measured blocks (days)</label>
+              <div class="ctl-in">
+                <input id="rt-days" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="14">
+              </div>
+            </div>
+            <div class="ctl">
+              <label for="rt-slider">From 1 day to 70 days</label>
+              <input id="rt-slider" type="range" min="1" max="70" step="0.1" value="14">
+            </div>
+            <div class="ctl">
+              <label for="rt-bits">Current bits</label>
+              <input id="rt-bits" class="mono" type="text" autocomplete="off" spellcheck="false" value="1d00ffff">
+            </div>
+            <div class="chips" id="rt-chips" role="group" aria-label="Example times"></div>
+            <p class="ctl-note" id="rt-input-note"></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h">
+            <h3>New target</h3>
+            <span class="panel-tag mono" id="rt-status"></span>
+          </div>
+          <dl class="kv" id="rt-out"></dl>
+        </div>
+      </div>
+      <div class="panel panel-wide">
+        <div class="pane-body">
+          <h3 class="sub-h">The off-by-one in the retarget loop</h3>
+          <p>Every 2,016 blocks the code adjusts difficulty. It starts at the last block and steps back <span class="mono">nInterval - 1</span> blocks, which is 2,015 steps. So it measures the time from block <span class="mono">n - 2015</span> to block <span class="mono">n</span>: 2,015 gaps between blocks, not 2,016. If blocks arrive exactly every 10 minutes, the measured time is 2,015 × 10 minutes, about 13.99 days, a little under two weeks, and the target shrinks slightly even though the speed was exactly as planned.</p>
+          <div class="chips" role="group" aria-label="Compare the loop">
+            <button type="button" class="chip" id="rt-cmp" aria-pressed="false">Compare with a 2,016-gap measurement</button>
+          </div>
+          <div id="rt-cmp-out" class="cmp mono" hidden></div>
+          <pre class="code mono"><code>// main.cpp, Bitcoin 0.1.0, GetNextWorkRequired
+// Go back by what we want to be 14 days worth of blocks
+const CBlockIndex* pindexFirst = pindexLast;
+for (int i = 0; pindexFirst &amp;&amp; i &lt; nInterval-1; i++)
+    pindexFirst = pindexFirst-&gt;pprev;
+
+// Limit adjustment step
+unsigned int nActualTimespan = pindexLast-&gt;nTime - pindexFirst-&gt;nTime;
+if (nActualTimespan &lt; nTargetTimespan/4)
+    nActualTimespan = nTargetTimespan/4;
+if (nActualTimespan &gt; nTargetTimespan*4)
+    nActualTimespan = nTargetTimespan*4;</code></pre>
+          <p class="ctl-note">The 4x clamp keeps one retarget from making the target more than four times easier or four times harder. The new target is also never allowed above the starting target, <span class="mono">0x1d00ffff</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ARTIFACTS ============ -->
+    <section class="block" id="artifacts" aria-labelledby="artifacts-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">06</span> Inside Bitcoin 0.1.0</p>
+        <h2 id="artifacts-title">Parts of the 2009 code that are easy to miss</h2>
+        <p class="block-sub">Notes taken straight from the Bitcoin 0.1.0 source release. Code excerpts are copied from those files.</p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Source files" id="artifact-tabs">
+        <button type="button" role="tab" id="tab-market" aria-controls="pane-market" aria-selected="true" class="tab"><span class="mono">market.cpp</span></button>
+        <button type="button" role="tab" id="tab-irc" aria-controls="pane-irc" aria-selected="false" class="tab" tabindex="-1"><span class="mono">irc.cpp</span></button>
+        <button type="button" role="tab" id="tab-script" aria-controls="pane-script" aria-selected="false" class="tab" tabindex="-1"><span class="mono">script.cpp</span></button>
+        <button type="button" role="tab" id="tab-main" aria-controls="pane-main" aria-selected="false" class="tab" tabindex="-1"><span class="mono">main.cpp</span></button>
+        <button type="button" role="tab" id="tab-ip" aria-controls="pane-ip" aria-selected="false" class="tab" tabindex="-1"><span class="mono">ui.cpp</span> IP payments</button>
+        <button type="button" role="tab" id="tab-poker" aria-controls="pane-poker" aria-selected="false" class="tab" tabindex="-1">Poker windows</button>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-market" aria-labelledby="tab-market" tabindex="0">
+        <div class="pane-head"><h3>A built-in marketplace that stayed switched off</h3><span class="pill mono">market.cpp, market.h</span></div>
+        <p><span class="mono">market.cpp</span> holds a peer-to-peer marketplace. A seller could publish a signed product listing, buyers could send orders, and users could leave signed reviews. Each user record kept lists of small numbers the code calls atoms, which spread along review links and were counted as a rough reputation score.</p>
+        <ul class="facts">
+          <li>The listing dialog is titled <span class="mono">Marketplace</span> in the form file <span class="mono">uiproject.fbp</span>. There are also dialogs titled <span class="mono">Edit Product</span>, <span class="mono">Order Form</span>, <span class="mono">View Order</span> and <span class="mono">Enter Review</span>.</li>
+          <li>The panels for sent products, sent orders, received orders and escrows are created with <span class="mono">Hide()</span> inside a sizer named <span class="mono">bSizer_TabsForFutureUse</span> in <span class="mono">uibase.cpp</span>.</li>
+          <li>Listings were meant to travel over a broadcast and subscription system in <span class="mono">net.cpp</span>, with message types <span class="mono">review</span> and <span class="mono">product</span>.</li>
+          <li>On 15 February 2010 a commit by Satoshi Nakamoto removed this code with the message "strip out unfinished product, review and market stuff".</li>
+        </ul>
+        <pre class="code mono"><code>// uibase.cpp, Bitcoin 0.1.0
+m_panel8 = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
+m_panel8-&gt;Hide();
+...
+m_panel10 = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
+m_panel10-&gt;Hide();
+...
+m_listCtrlProductsSent = new wxListCtrl(m_panel10, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_NO_SORT_HEADER|wxLC_REPORT);</code></pre>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-irc" aria-labelledby="tab-irc" tabindex="0" hidden>
+        <div class="pane-head"><h3>Finding other nodes through IRC</h3><span class="pill mono">irc.cpp</span></div>
+        <p>A new node had no list of peers yet. <span class="mono">irc.cpp</span> connects to <span class="mono">chat.freenode.net</span> on port 6667, joins the channel <span class="mono">#bitcoin</span>, and asks <span class="mono">WHO #bitcoin</span>. It then reads the nicknames of the people in the channel and of anyone who joins.</p>
+        <ul class="facts">
+          <li>A node with a public address uses a nickname that starts with <span class="mono">u</span>, followed by its IP address and port in Base58Check. A node without a public address uses <span class="mono">x</span> and a random number instead.</li>
+          <li>When a nickname starts with <span class="mono">u</span> and decodes correctly, the address is added to the node's address list.</li>
+          <li><span class="mono">net.cpp</span> starts this in a thread, next to the comment "Get addresses from IRC and advertise ours".</li>
+        </ul>
+        <pre class="code mono"><code>// irc.cpp, Bitcoin 0.1.0
+struct hostent* phostent = gethostbyname("chat.freenode.net");
+CAddress addrConnect(*(u_long*)phostent-&gt;h_addr_list[0], htons(6667));
+...
+Send(hSocket, "JOIN #bitcoin\r");
+Send(hSocket, "WHO #bitcoin\r");</code></pre>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-script" aria-labelledby="tab-script" tabindex="0" hidden>
+        <div class="pane-head"><h3>Fifteen opcodes, switched off in August 2010</h3><span class="pill mono">script.cpp</span></div>
+        <p>The 2009 interpreter could join, cut and flip bytes, and multiply, divide and shift numbers. In Bitcoin 0.3.10, released in August 2010, <span class="mono">script.cpp</span> returns false as soon as it reads any of these fifteen opcodes:</p>
+        <p class="oplist mono">OP_CAT OP_SUBSTR OP_LEFT OP_RIGHT OP_INVERT OP_AND OP_OR OP_XOR OP_2MUL OP_2DIV OP_MUL OP_DIV OP_MOD OP_LSHIFT OP_RSHIFT</p>
+        <ul class="facts">
+          <li>The 2009 code had no limit on the size of a stack item, so repeated <span class="mono">OP_DUP OP_CAT</span> could double an item again and again. Try the doubling preset in the Script VM above.</li>
+          <li>v0.3.10 also rejects scripts over 10,000 bytes, pushed items over 520 bytes, more than 201 counted opcodes, and stacks over 1,000 items.</li>
+          <li><span class="mono">OP_VER</span>, <span class="mono">OP_VERIF</span> and <span class="mono">OP_VERNOTIF</span> were already returning false in v0.3.6, before the fifteen were switched off.</li>
+          <li>Two days before the v0.3.10 tag, on 15 August 2010, a block with an output value overflow was fixed. That was a separate bug in how output values were added up.</li>
+        </ul>
+        <pre class="code mono"><code>// script.cpp, Bitcoin 0.3.10
+if (opcode == OP_CAT ||
+    opcode == OP_SUBSTR ||
+    opcode == OP_LEFT ||
+    opcode == OP_RIGHT ||
+    ...
+    opcode == OP_RSHIFT)
+    return false;</code></pre>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-main" aria-labelledby="tab-main" tabindex="0" hidden>
+        <div class="pane-head"><h3>Block rewards, maturity, and the Genesis coinbase</h3><span class="pill mono">main.cpp, main.h</span></div>
+        <ul class="facts">
+          <li><span class="mono">GetBlockValue</span> starts at 50 BTC and halves every 210,000 blocks: <span class="mono">nSubsidy &gt;&gt;= (nBestHeight / 210000)</span>.</li>
+          <li>A coinbase output can only be spent after 100 blocks. <span class="mono">main.h</span> sets <span class="mono">COINBASE_MATURITY = 100</span>.</li>
+          <li>The Genesis block is added in <span class="mono">AddToBlockIndex</span> through a branch that records it as the best chain but does not call <span class="mono">ConnectBlock</span>. <span class="mono">ConnectBlock</span> is the step that adds a block's transactions to the transaction index, so the 50 BTC Genesis output never enters it and cannot be spent.</li>
+          <li>The Genesis coinbase pays to a raw public key, and its input carries the Times headline from 3 January 2009.</li>
+        </ul>
+        <pre class="code mono"><code>// main.cpp, Bitcoin 0.1.0
+int64 CBlock::GetBlockValue(int64 nFees) const
+{
+    int64 nSubsidy = 50 * COIN;
+
+    // Subsidy is cut in half every 4 years
+    nSubsidy &gt;&gt;= (nBestHeight / 210000);
+
+    return nSubsidy + nFees;
+}</code></pre>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-ip" aria-labelledby="tab-ip" tabindex="0" hidden>
+        <div class="pane-head"><h3>Paying an IP address directly</h3><span class="pill mono">ui.cpp, main.cpp</span></div>
+        <p>The send dialog in Bitcoin 0.1.0 accepts two kinds of address. A Bitcoin address becomes the usual script that pays to a hash of a public key. Anything else is read as an IP address. The program then connects straight to that computer and asks it for a public key.</p>
+        <ul class="facts">
+          <li>The sender connects to the IP address and sends a <span class="mono">checkorder</span> message.</li>
+          <li>The receiver answers with a public key. It keeps giving the same key to the same IP address until that key is used: <span class="mono">mapReuseKey</span>.</li>
+          <li>The sender builds the payment to that key, sends it back with <span class="mono">submitorder</span>, and the receiver adds it to the wallet and relays it.</li>
+          <li>The payment itself still goes into a block like any other. The direct connection is only used to agree on the key and to pass the transaction along.</li>
+        </ul>
+        <pre class="code mono"><code>// main.cpp, Bitcoin 0.1.0, ProcessMessage, "checkorder"
+// Keep giving the same key to the same ip until they use it
+if (!mapReuseKey.count(pfrom-&gt;addr.ip))
+    mapReuseKey[pfrom-&gt;addr.ip] = GenerateNewKey();
+
+// Send back approval of order and pubkey to use
+CScript scriptPubKey;
+scriptPubKey &lt;&lt; mapReuseKey[pfrom-&gt;addr.ip] &lt;&lt; OP_CHECKSIG;
+pfrom-&gt;PushMessage("reply", hashReply, (int)0, scriptPubKey);</code></pre>
+      </div>
+
+      <div class="panel pane" role="tabpanel" id="pane-poker" aria-labelledby="tab-poker" tabindex="0" hidden>
+        <div class="pane-head"><h3>Poker windows in the form files</h3><span class="pill mono">uibase.h, uibase.cpp, uiproject.fbp</span></div>
+        <p>The 2009 release contains the layout of two poker windows, built with the same wxWidgets form designer as the rest of the program. The archive has the window layouts, but no poker game logic: no file in it deals cards or runs a hand.</p>
+        <ul class="facts">
+          <li><span class="mono">CPokerLobbyDialogBase</span> is a window titled <span class="mono">Poker Lobby</span>, with a tree, a list, and a button labelled <span class="mono">&amp;Open New Table</span>.</li>
+          <li><span class="mono">CPokerDialogBase</span> is a window titled <span class="mono">Poker</span>, with a <span class="mono">Deal Me Out</span> checkbox and buttons labelled <span class="mono">&amp;Deal Hand</span>, <span class="mono">&amp;Fold</span>, <span class="mono">&amp;Call</span>, <span class="mono">&amp;Raise</span> and <span class="mono">&amp;Leave Table</span>.</li>
+          <li>The same table window has pre-select boxes labelled <span class="mono">FOLD</span>, <span class="mono">CALL</span>, <span class="mono">CALL ANY</span> and <span class="mono">RAISE</span>.</li>
+          <li>Both layouts are also stored in the designer file <span class="mono">uiproject.fbp</span>.</li>
+        </ul>
+        <pre class="code mono"><code>// uibase.cpp, Bitcoin 0.1.0
+m_buttonDealHand = new wxButton(this, wxID_DEALHAND, wxT("&amp;Deal Hand"), wxDefaultPosition, wxSize(150,25), 0);
+...
+m_buttonFold = new wxButton(this, wxID_FOLD, wxT("&amp;Fold"), wxDefaultPosition, wxSize(80,25), 0);
+...
+m_buttonCall = new wxButton(this, wxID_CALL, wxT("&amp;Call"), wxDefaultPosition, wxSize(80,25), 0);
+...
+m_buttonRaise = new wxButton(this, wxID_RAISE, wxT("&amp;Raise"), wxDefaultPosition, wxSize(80,25), 0);</code></pre>
+      </div>
+    </section>
+
+    <section class="block sources" aria-labelledby="sources-title">
+      <div class="block-head">
+        <p class="kicker"><span class="kicker-n mono">07</span> Sources</p>
+        <h2 id="sources-title">Where the facts come from</h2>
+      </div>
+      <ul class="facts">
+        <li>Bitcoin 0.1.0 source release, <span class="mono">bitcoin-0.1.0.rar</span>, as kept on the Internet Archive. Its <span class="mono">serialize.h</span> sets <span class="mono">VERSION = 101</span>.</li>
+        <li>Bitcoin 0.3.10 source tag from the bitcoin/bitcoin repository, dated 15 August 2010 UTC.</li>
+        <li>The Genesis block and block 170 as stored on the Bitcoin network, used to check the bytes, hashes and the signature on the block 170 payment.</li>
+        <li>The Bitcoin 0.3.6 source, used to check that <span class="mono">OP_RETURN</span> fails the script from that version on.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <span>Satoshi 2009 Lab. MIT licence.</span>
+      <span>Bitcoin 0.1.0 source: Copyright (c) 2009 Satoshi Nakamoto, MIT/X11 licence.</span>
+      <span>Made by <a href="https://x.com/beautyofhelin">@beautyofhelin</a></span>
+    </div>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/labs.js"></script>
+</body>
+</html>
